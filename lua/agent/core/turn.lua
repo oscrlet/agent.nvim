@@ -59,6 +59,9 @@ function M.apply(turn, event)
     local was_open = turn.requests[data.id]
     turn.requests[data.id] = false
     return not not was_open
+  elseif event.kind == "turn.invalid" then
+    turn.status, turn.requests, turn.error = "unknown", {}, "inconsistent_response"
+    return true
   elseif event.kind == "turn.finished" and finished[data.status] then
     turn.status, turn.requests = data.status, {}
     return true

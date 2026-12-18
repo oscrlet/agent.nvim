@@ -40,6 +40,8 @@ unsubscribe()
 - `app:disconnect(ref)` detaches the **entire shared connection** for the project and backend profile, expiring requests in every affected conversation. Do not call it to close a view. It never interrupts a remote task. Local operation IDs and pending handles must never be persisted or reused across application instances.
 - Synchronous failures return `nil, reason`. Exceptions during adapter submission or reply are treated as uncertain delivery. All exposed views and submitted text are copied.
 
+A `turn.invalid` event marks only the affected operation as unknown when a final answer conflicts with the stream. Other conversations on the connection can continue.
+
 ## Adapter
 
 Declare `id`, `api_version = 1`, `capabilities = {submit = true, reply = true}` and `connect(binding, emit, done)`. Reply support is optional. Connect receives the backend key, project, cwd, immutable epoch identifier and a copy of the launch profile. Return an optional cancellation function. Complete with `done(err, client)`. A client can narrow capabilities by supplying a complete capabilities table. Use plain functions, not methods.

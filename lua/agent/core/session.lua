@@ -169,7 +169,7 @@ local function receive(app, link, epoch, event)
   elseif t.submission == "waiting" or t.submission == "unknown" then
     if t.error or not identity.valid(event.turn) then return false end
     if event.kind ~= "pending.opened" and event.kind ~= "pending.resolved"
-      and event.kind ~= "turn.finished" and event.kind ~= "message.delta" then return false end
+      and event.kind ~= "turn.finished" and event.kind ~= "turn.invalid" and event.kind ~= "message.delta" then return false end
     if #t.early >= 256 then
       updated = conflict(t, "missing_receipt")
     else

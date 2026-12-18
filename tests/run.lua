@@ -397,4 +397,22 @@ test("interrupt is scoped, waits for a terminal event and ignores late replies",
   assert(app:view(r).status == "unknown" and not app:view(r).interrupt)
 end)
 
+test("invalid stream before receipt quarantines only that operation", function()
+  local app, a = setup()
+  local one, two = open(app), open(app, "first", "other")
+  assert(app:submit(one, draft()))
+  assert(app:submit(two, draft()))
+  local link = a[1]
+  link.accept(2, "other")
+  link.event("pending.opened", question)
+  link.event("turn.invalid", { reason = "inconsistent_response" })
+  link.accept()
+  assert(app:view(one).status == "unknown" and app:view(one).error == "inconsistent_response")
+  assert(not link.event("turn.finished", {status = "success"}))
+  assert(#app:pending() == 0)
+  fails("needs_reconciliation", app:submit(one, draft()))
+  assert(link.event("turn.finished", {status = "success"}, nil, 2))
+  assert(app:view(two).status == "success" and not link.closed)
+end)
+
 print("PASS agent contract (" .. total .. ")")
