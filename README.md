@@ -1,6 +1,6 @@
 # agent.nvim
 
-Version 0.1.0 · experimental adapter API 1
+Version 0.2.0 · experimental adapter API 1
 
 This initial release contains the in-memory session core. It depends only on Lua 5.1-compatible language features. Loading it installs no commands, keymaps, jobs or autocmds. Buffer editing, persistence, migration, backend transports, and request timeouts belong to other components.
 
@@ -36,6 +36,7 @@ unsubscribe()
 - Opening is lazy. Submitting returns a local operation ID. The host saves the draft first and consumes only the identical revision after observing `submission == "accepted"`. A send in progress blocks another send. Definite rejection allows a new explicit attempt. Uncertain delivery, conflicting remote bindings and sequence gaps block retries pending reconciliation. This release has no automated history recovery.
 - `app:view(ref)` returns the latest operation with its revision, submission, turn status, messages and optional error. The host owns history. `app:subscribe(ref, callback)` returns an unsubscribe function and sends invalidations synchronously on changes, without an initial call.
 - `app:pending()` returns snapshots of active requests. Pass the opaque item ID and an offered choice to `app:reply(item.id, choice)`. A nil choice cancels selection and retains the request. In-flight and uncertain responses cannot be approved again. The host must render choices and determine user intent.
+- `app:interrupt(ref)` targets one running operation when the adapter advertises `interrupt = true`. The client implements `interrupt({conversation, operation, turn}, done)`. Only `done({code = "rejected"})` allows another explicit attempt. Acknowledgement and uncertainty both block resending. Inspect `view.interrupt` while running and wait for the terminal event to determine the actual outcome.
 - `app:disconnect(ref)` detaches the **entire shared connection** for the project and backend profile, expiring requests in every affected conversation. Do not call it to close a view. It never interrupts a remote task. Local operation IDs and pending handles must never be persisted or reused across application instances.
 - Synchronous failures return `nil, reason`. Exceptions during adapter submission or reply are treated as uncertain delivery. All exposed views and submitted text are copied.
 

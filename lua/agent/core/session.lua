@@ -70,6 +70,7 @@ function App:view(ref)
     remote = doc.remote, namespace = doc.namespace, turn = t.id, operation = t.operation,
     revision = t.revision, submission = t.submission, status = t.status or "idle",
     messages = copy(t.messages or {}), error = t.error,
+    interrupt = t.status == "running" and t.interrupt or nil,
   }
 end
 
@@ -267,6 +268,34 @@ function App:submit(ref, draft)
   return t.operation
 end
 
+-- Acknowledging a stop request does not settle the turn. A normal completion
+-- can race the interrupt. Only the matching turn.finished is authoritative.
+function App:interrupt(ref)
+  local doc = self.docs[ref]
+  if not doc then return nil, "unknown_conversation" end
+  local t, link = doc.current, doc.link
+  if not t or t.status ~= "running" then return nil, "not_running" end
+  if not supported(link, "interrupt") or type(link.client.interrupt) ~= "function" then
+    return nil, "unsupported"
+  end
+  if t.interrupt and t.interrupt ~= "rejected" then return nil, "already_requested" end
+  t.interrupt = "sending"
+  local delivered = false
+  local function done(err)
+    if delivered or doc.current ~= t or t.status ~= "running" or t.sent ~= link.epoch then return end
+    delivered = true
+    local rejected = type(err) == "table" and err.code == "rejected"
+    t.interrupt = not err and "accepted" or rejected and "rejected" or "unknown"
+    changed(doc)
+  end
+  local ok = pcall(link.client.interrupt, {
+    conversation = ref, turn = t.id, operation = t.operation,
+  }, done)
+  if not ok then done("unknown") end
+  if not delivered and doc.current == t and t.status == "running" then changed(doc) end
+  return true
+end
+
 function App:pending()
   local items = {}
   for _, doc in pairs(self.docs) do
@@ -313,7 +342,7 @@ function App:reply(handle, choice)
   return nil, "expired"
 end
 
-local M = { version = "0.1.0" }
+local M = { version = "0.2.0" }
 function M.setup(opts)
   opts = opts or {}
   return setmetatable({
